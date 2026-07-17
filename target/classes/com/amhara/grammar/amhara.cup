@@ -1,0 +1,142 @@
+/* User Section: Package and Imports */
+package com.amhara.grammar;
+import java_cup.runtime.*;
+import com.amhara.node.*;
+import java.io.*;
+
+/* Parser Code Section */
+parser code {:
+    public parser(java_cup.runtime.Scanner scanner) {
+        super(scanner);
+    }
+
+    public parser(File file) throws IOException {
+        super(new Yylex(new FileReader(file)));
+    }
+
+    public void report_error(String message, Object info) {
+        StringBuilder m = new StringBuilder("Error");
+        if (info instanceof java_cup.runtime.Symbol) {
+            java_cup.runtime.Symbol s = ((java_cup.runtime.Symbol) info);
+            if (s.left >= 0) {
+                m.append(" in line "+(s.left+1));
+                if (s.right >= 0)
+                    m.append(", column "+(s.right+1));
+            }
+        }
+        m.append(" : "+message);
+        System.err.println(m);
+    }
+:};
+
+/* Terminal Declarations (Tokens) */
+terminal LET, FUNCTION, END, RETURN, DISPLAY, TRY, CATCH;
+terminal ASSIGN, PLUS, MINUS, MULT, DIV;
+terminal LPAREN, RPAREN, COMMA;
+terminal String IDENTIFIER;
+terminal Integer NUMBER;
+terminal String STRING_LITERAL;
+
+/* Non-terminal Declarations (AST Nodes) */
+non terminal ProgramNode       Program;
+non terminal StmtListNode      StatementList;
+non terminal StmtNode          Statement;
+non terminal StmtNode          Declaration, Assignment, OutputStmt, TryCatchStmt;
+non terminal StmtNode          FunctionDecl, ReturnStmt;
+non terminal StmtListNode      ParamList, ArgList;
+non terminal ExprNode          Expression, Term, Factor;
+
+precedence left ASSIGN;
+precedence left PLUS, MINUS;
+precedence left MULT, DIV;
+
+start with Program;
+
+Program ::= StatementList:sl
+    {: RESULT = new ProgramNode(sl); :}
+    ;
+
+StatementList ::= StatementList:sl Statement:s
+    {: sl.addStatement(s); RESULT = sl; :}
+    | Statement:s
+    {: StmtListNode sl = new StmtListNode(); sl.addStatement(s); RESULT = sl; :}
+    ;
+
+Statement ::= Declaration:d   {: RESULT = d; :}
+    | Assignment:a            {: RESULT = a; :}
+    | OutputStmt:o            {: RESULT = o; :}
+    | TryCatchStmt:t          {: RESULT = t; :}
+    | FunctionDecl:f          {: RESULT = f; :}
+    | ReturnStmt:r            {: RESULT = r; :}
+    | Expression:e            {: RESULT = new ExprStmtNode(e); :}
+    ;
+
+Declaration ::= LET IDENTIFIER:id ASSIGN Expression:e
+    {: RESULT = new DeclarationNode(id, e); :}
+    ;
+
+Assignment ::= IDENTIFIER:id ASSIGN Expression:e
+    {: RESULT = new AssignmentNode(id, e); :}
+    %prec ASSIGN
+    ;
+
+OutputStmt ::= DISPLAY Expression:e
+    {: RESULT = new OutputStmtNode(e); :}
+    ;
+
+TryCatchStmt ::= TRY StatementList:s1 CATCH StatementList:s2 END
+    {: RESULT = new TryCatchNode(s1, s2); :}
+    ;
+
+FunctionDecl ::= FUNCTION IDENTIFIER:id LPAREN ParamList:p RPAREN StatementList:body END
+    {: RESULT = new FunctionDeclNode(id, p, body); :}
+    ;
+
+ParamList ::= IDENTIFIER:id
+    {: StmtListNode p = new StmtListNode(); p.addParam(id); RESULT = p; :}
+    | ParamList:p COMMA IDENTIFIER:id
+    {: p.addParam(id); RESULT = p; :}
+    | /* empty */
+    {: RESULT = new StmtListNode(); :}
+    ;
+
+ArgList ::= Expression:e
+    {: StmtListNode a = new StmtListNode(); a.addArg(e); RESULT = a; :}
+    | ArgList:a COMMA Expression:e
+    {: a.addArg(e); RESULT = a; :}
+    | /* empty */
+    {: RESULT = new StmtListNode(); :}
+    ;
+
+ReturnStmt ::= RETURN Expression:e
+    {: RESULT = new ReturnStmtNode(e); :}
+    ;
+
+Expression ::= Expression:e PLUS Term:t
+    {: RESULT = new PlusNode(e, t); :}
+    | Expression:e MINUS Term:t
+    {: RESULT = new MinusNode(e, t); :}
+    | Term:t
+    {: RESULT = t; :}
+    ;
+
+Term ::= Term:t MULT Factor:f
+    {: RESULT = new TimesNode(t, f); :}
+    | Term:t DIV Factor:f
+    {: RESULT = new DivideNode(t, f); :}
+    | Factor:f
+    {: RESULT = f; :}
+    ;
+
+Factor ::= NUMBER:n
+    {: RESULT = new NumberNode(n); :}
+    | STRING_LITERAL:s
+    {: RESULT = new StringNode(s); :}
+    | IDENTIFIER:id
+    {: RESULT = new IdentifierNode(id); :}
+    | LPAREN Expression:e RPAREN
+    {: RESULT = e; :}
+    | MINUS Factor:f
+    {: RESULT = new NegateNode(f); :}
+    %prec MULT
+    ;
