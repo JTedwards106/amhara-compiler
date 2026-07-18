@@ -1,0 +1,11 @@
+-- Global scope
+let X = 100
+function showX()
+display "X = " X
+end
+function outer()
+let X = 50
+showX()
+end
+showX()
+outer()

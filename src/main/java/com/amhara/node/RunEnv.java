@@ -16,8 +16,20 @@ public class RunEnv {
     this.parent = parent;
   }
 
-  public void setVariable(String name, Object value) {
+  public void declareVariable(String name, Object value) {
     variables.put(name, value);
+  }
+
+  public void assignVariable(String name, Object value) {
+    if (variables.containsKey(name)) {
+      variables.put(name, value);
+      return;
+    }
+    if (parent != null) {
+      parent.assignVariable(name, value);
+      return;
+    }
+    throw new AmharaRuntimeException("Semantic Error: Variable '" + name + "' is undefined.");
   }
 
   public Object getVariable(String name) {
@@ -27,7 +39,7 @@ public class RunEnv {
     if (parent != null) {
       return parent.getVariable(name);
     }
-    throw new RuntimeException("Runtime Error: Variable '" + name + "' not defined.");
+    throw new AmharaRuntimeException("Semantic Error: Variable '" + name + "' is undefined.");
   }
 
   public void defineFunction(String name, List<String> params, StmtListNode body) {
@@ -41,19 +53,19 @@ public class RunEnv {
     if (parent != null) {
       return parent.getFunction(name);
     }
-    throw new RuntimeException("Runtime Error: Function '" + name + "' not defined.");
+    throw new AmharaRuntimeException("Semantic Error: Function '" + name + "' is undefined.");
   }
 
   public Object callFunction(String name, List<ExprNode> argExprs) {
     FunctionDef function = getFunction(name);
     if (function.params.size() != argExprs.size()) {
-      throw new RuntimeException("Runtime Error: Function '" + name + "' expected "
+      throw new AmharaRuntimeException("Semantic Error: Function '" + name + "' expected "
           + function.params.size() + " argument(s) but received " + argExprs.size() + ".");
     }
 
     RunEnv callEnv = new RunEnv(this);
     for (int i = 0; i < function.params.size(); i++) {
-      callEnv.setVariable(function.params.get(i), argExprs.get(i).eval(this));
+      callEnv.declareVariable(function.params.get(i), argExprs.get(i).eval(this));
     }
 
     try {

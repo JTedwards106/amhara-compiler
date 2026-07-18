@@ -11,6 +11,12 @@ public class MinusNode extends ExprNode {
 
   @Override
   public Object eval(RunEnv env) {
-    return (Integer) left.eval(env) - (Integer) right.eval(env);
+    int leftValue = TypeCheck.asInteger(left.eval(env), "Subtraction");
+    int rightValue = TypeCheck.asInteger(right.eval(env), "Subtraction");
+    try {
+      return Math.subtractExact(leftValue, rightValue);
+    } catch (ArithmeticException ex) {
+      throw new AmharaRuntimeException("Runtime Error: Arithmetic overflow during Subtraction.", ex);
+    }
   }
 }

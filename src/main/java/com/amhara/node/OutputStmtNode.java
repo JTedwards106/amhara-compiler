@@ -1,15 +1,31 @@
 package com.amhara.node;
 
-public class OutputStmtNode extends StmtNode {
-  private ExprNode expr;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-  public OutputStmtNode(ExprNode e) {
-    this.expr = e;
+public class OutputStmtNode extends StmtNode {
+  private final List<ExprNode> expressions;
+
+  public OutputStmtNode(List<ExprNode> expressions) {
+    this.expressions = new ArrayList<>(expressions);
+  }
+
+  public void addExpression(ExprNode expression) {
+    expressions.add(expression);
+  }
+
+  public List<ExprNode> getExpressions() {
+    return Collections.unmodifiableList(expressions);
   }
 
   @Override
   public Object eval(RunEnv env) {
-    System.out.println(expr.eval(env)); // Outputs to console/UI [8]
+    StringBuilder output = new StringBuilder();
+    for (ExprNode expression : expressions) {
+      output.append(expression.eval(env));
+    }
+    System.out.println(output);
     return null;
   }
 }

@@ -11,6 +11,12 @@ public class TimesNode extends ExprNode {
 
   @Override
   public Object eval(RunEnv env) {
-    return (Integer) left.eval(env) * (Integer) right.eval(env);
+    int leftValue = TypeCheck.asInteger(left.eval(env), "Multiplication");
+    int rightValue = TypeCheck.asInteger(right.eval(env), "Multiplication");
+    try {
+      return Math.multiplyExact(leftValue, rightValue);
+    } catch (ArithmeticException ex) {
+      throw new AmharaRuntimeException("Runtime Error: Arithmetic overflow during Multiplication.", ex);
+    }
   }
 }

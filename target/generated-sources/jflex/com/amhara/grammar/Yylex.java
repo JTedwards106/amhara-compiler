@@ -314,11 +314,11 @@ public class Yylex implements java_cup.runtime.Scanner {
   /* user code: */
   /* Helper method to create a Symbol for CUP */
   private Symbol symbol(int type) {
-    return new Symbol(type, yyline, yychar);
+    return new Symbol(type, (int) yyline, (int) yychar);
   }
 
   private Symbol symbol(int type, Object value) {
-    return new Symbol(type, yyline, yychar, value);
+    return new Symbol(type, (int) yyline, (int) yychar, value);
   }
 
 
@@ -744,7 +744,7 @@ public class Yylex implements java_cup.runtime.Scanner {
       else {
         switch (zzAction < 0 ? zzAction : ZZ_ACTION[zzAction]) {
           case 1:
-            { System.err.println("Lexical Error: Illegal character <" + yytext() + "> at line " + (yyline+1));
+            { System.err.println("Lexical Error: line " + (yyline+1) + ", column " + (yychar+1) + " - illegal character <" + yytext() + ">");
             }
           // fall through
           case 22: break;

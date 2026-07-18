@@ -11,7 +11,7 @@ public class AssignmentNode extends StmtNode {
 
   @Override
   public Object eval(RunEnv env) {
-    env.setVariable(id, expr.eval(env));
+    env.assignVariable(id, expr.eval(env));
     return null;
   }
 }

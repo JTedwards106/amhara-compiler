@@ -1,10 +1,12 @@
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\App.java
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\Interpreter.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\AssignmentNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\DeclarationNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\DivideNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\ExprNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\ExprStmtNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\FunctionCallNode.java
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\FunctionCallStmtNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\FunctionDeclNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\IdentifierNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\MinusNode.java
@@ -22,7 +24,7 @@ C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\StmtNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\StringNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\TimesNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\TryCatchNode.java
-C:\dev\projects\java\amhara-compiler\src\main\java\module-info.java
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\TypeCheck.java
 C:\dev\projects\java\amhara-compiler\target\generated-sources\cup\com\amhara\grammar\parser.java
 C:\dev\projects\java\amhara-compiler\target\generated-sources\cup\com\amhara\grammar\sym.java
 C:\dev\projects\java\amhara-compiler\target\generated-sources\jflex\com\amhara\grammar\Yylex.java

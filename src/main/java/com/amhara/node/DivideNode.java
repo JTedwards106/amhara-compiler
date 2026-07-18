@@ -11,10 +11,11 @@ public class DivideNode extends ExprNode {
 
   @Override
   public Object eval(RunEnv env) {
-    int divisor = (Integer) right.eval(env);
+    int dividend = TypeCheck.asInteger(left.eval(env), "Division");
+    int divisor = TypeCheck.asInteger(right.eval(env), "Division");
     if (divisor == 0) {
-      throw new ArithmeticException("Division by zero");
+      throw new AmharaRuntimeException("Error: Division by zero attempted but not allowed");
     }
-    return (Integer) left.eval(env) / divisor;
+    return dividend / divisor;
   }
 }

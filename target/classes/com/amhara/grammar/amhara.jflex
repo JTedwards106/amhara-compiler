@@ -15,11 +15,11 @@ import java.io.*;
 %{
   /* Helper method to create a Symbol for CUP */
   private Symbol symbol(int type) {
-    return new Symbol(type, yyline, yychar);
+    return new Symbol(type, (int) yyline, (int) yychar);
   }
 
   private Symbol symbol(int type, Object value) {
-    return new Symbol(type, yyline, yychar, value);
+    return new Symbol(type, (int) yyline, (int) yychar, value);
   }
 %}
 
@@ -70,5 +70,5 @@ Whitespace     = [ \t\n\r]+
   {Whitespace}   { /* Skip whitespace [2, 15] */ }
 
   /* Error Handling */
-  .              { System.err.println("Lexical Error: Illegal character <" + yytext() + "> at line " + (yyline+1)); }
+  .              { System.err.println("Lexical Error: line " + (yyline+1) + ", column " + (yychar+1) + " - illegal character <" + yytext() + ">"); }
 }

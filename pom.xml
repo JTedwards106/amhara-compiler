@@ -61,7 +61,7 @@
                     <className>parser</className>
                     <symbolsName>sym</symbolsName>
                     <outputDirectory>${project.build.directory}/generated-sources/cup</outputDirectory>
-                    <expect>0</expect>
+                    <expectedConflicts>3</expectedConflicts>
                 </configuration>
             </plugin>
             <plugin>

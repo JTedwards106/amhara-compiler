@@ -12,7 +12,7 @@ public class DeclarationNode extends StmtNode {
   @Override
   public Object eval(RunEnv env) {
     Object value = expr.eval(env);
-    env.setVariable(id, value); // Type is bound at assignment [3]
+    env.declareVariable(id, value);
     return null;
   }
 }

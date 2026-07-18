@@ -11,6 +11,7 @@ import com.amhara.grammar.parser;
 import com.amhara.node.ProgramNode;
 import com.amhara.node.RunEnv;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 public class App extends Application {
 
@@ -47,20 +48,41 @@ public class App extends Application {
         consoleOutput.setStyle("-fx-control-inner-background: #000000; -fx-text-fill: #00FF00;");
         String sourceCode = codeInput.getText();
 
-        PrintStream oldOut = System.out;
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(baos));
+        PrintStream originalOut = System.out;
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
+        ByteArrayOutputStream stderrBuffer = new ByteArrayOutputStream();
+        PrintStream capturedOut = new PrintStream(stdoutBuffer, true, StandardCharsets.UTF_8);
+        PrintStream capturedErr = new PrintStream(stderrBuffer, true, StandardCharsets.UTF_8);
+
+        System.setOut(capturedOut);
+        System.setErr(capturedErr);
 
         try {
             StringReader reader = new StringReader(sourceCode);
             Yylex lexer = new Yylex(reader);
             parser p = new parser(lexer);
 
-            ProgramNode root = (ProgramNode) p.parse().value;
+            Object parseResult = p.parse().value;
+            ProgramNode root = (ProgramNode) parseResult;
 
-            if (root != null) {
-                root.eval(new RunEnv());
-                consoleOutput.appendText(baos.toString());
+            if (root == null) {
+                throw new IllegalStateException("Parsing failed. See diagnostics below.");
+            }
+
+            root.eval(new RunEnv());
+
+            String stdoutText = stdoutBuffer.toString(StandardCharsets.UTF_8);
+            String stderrText = stderrBuffer.toString(StandardCharsets.UTF_8);
+
+            if (!stdoutText.isBlank()) {
+                consoleOutput.appendText(stdoutText);
+            }
+            if (!stderrText.isBlank()) {
+                consoleOutput.setStyle("-fx-control-inner-background: #000000; -fx-text-fill: #FF0000;");
+                consoleOutput.appendText("\nDiagnostics:\n" + stderrText);
+                consoleOutput.appendText("\n--- Execution Finished With Parser/Lexer Errors ---");
+            } else {
                 consoleOutput.appendText("\n--- Execution Finished Successfully ---");
             }
 
@@ -68,10 +90,16 @@ public class App extends Application {
             consoleOutput.setStyle("-fx-control-inner-background: #000000; -fx-text-fill: #FF0000;");
             consoleOutput.appendText("Error: " + e.getMessage() + "\n");
             if (e.getCause() != null) {
-                consoleOutput.appendText("Cause: " + e.getCause().getMessage());
+                consoleOutput.appendText("Cause: " + e.getCause().getMessage() + "\n");
+            }
+
+            String stderrText = stderrBuffer.toString(StandardCharsets.UTF_8);
+            if (!stderrText.isBlank()) {
+                consoleOutput.appendText("\nDiagnostics:\n" + stderrText);
             }
         } finally {
-            System.setOut(oldOut);
+            System.setOut(originalOut);
+            System.setErr(originalErr);
         }
     }
 

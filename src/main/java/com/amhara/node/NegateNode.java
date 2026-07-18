@@ -9,6 +9,11 @@ public class NegateNode extends ExprNode {
 
   @Override
   public Object eval(RunEnv env) {
-    return -(Integer) operand.eval(env);
+    int value = TypeCheck.asInteger(operand.eval(env), "Negation");
+    try {
+      return Math.negateExact(value);
+    } catch (ArithmeticException ex) {
+      throw new AmharaRuntimeException("Runtime Error: Arithmetic overflow during Negation.", ex);
+    }
   }
 }
