@@ -241,22 +241,53 @@ public class parser extends java_cup.runtime.lr_parser {
 
 
 
+    private boolean syntaxErrorReported = false;
+
     public parser(File file) throws IOException {
         super(new Yylex(new FileReader(file)));
     }
 
-    public void report_error(String message, Object info) {
-        StringBuilder m = new StringBuilder("Error");
-        if (info instanceof java_cup.runtime.Symbol) {
-            java_cup.runtime.Symbol s = ((java_cup.runtime.Symbol) info);
-            if (s.left >= 0) {
-                m.append(" in line "+(s.left+1));
-                if (s.right >= 0)
-                    m.append(", column "+(s.right+1));
+    private String formatLocation(Symbol symbol) {
+        StringBuilder location = new StringBuilder();
+        if (symbol != null && symbol.left >= 0) {
+            location.append("line ").append(symbol.left + 1);
+            if (symbol.right >= 0) {
+                location.append(", column ").append(symbol.right + 1);
             }
         }
-        m.append(" : "+message);
+        return location.toString();
+    }
+
+    private void emitDiagnostic(String message, Object info) {
+        if (syntaxErrorReported) {
+            return;
+        }
+        StringBuilder m = new StringBuilder("Syntax Error");
+        String location = formatLocation(info instanceof Symbol ? (Symbol) info : null);
+        if (!location.isEmpty()) {
+            m.append(" at ").append(location);
+        }
+        if (message != null && !message.trim().isEmpty()) {
+            m.append(" - ").append(message);
+        }
         System.err.println(m);
+        syntaxErrorReported = true;
+    }
+
+    public void report_error(String message, Object info) {
+        emitDiagnostic(message, info);
+    }
+
+    public void report_fatal_error(String message, Object info) {
+        emitDiagnostic(message, info);
+    }
+
+    public void syntax_error(Symbol cur_token) {
+        emitDiagnostic("unexpected token", cur_token);
+    }
+
+    public void unrecovered_syntax_error(Symbol cur_token) {
+        emitDiagnostic("parser could not recover", cur_token);
     }
 
 

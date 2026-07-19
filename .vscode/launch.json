@@ -9,6 +9,9 @@
       "name": "amharagui",
       "request": "launch",
       "mainClass": "com.amhara.amharagui",
+      "env": {
+        "GEMINI_API_KEY": "AIzaSyALIl5W9-16nOSuLPIbaw-LZdBmuBjT1wQ"
+      },
       "projectName": "amhara-compiler"
     },
     {
@@ -16,7 +19,10 @@
       "name": "Current File",
       "request": "launch",
       "vmArgs": "--module-path \"C:/Users/Owner/IdeaProjects/openjfx-23.0.2_windows-x64_bin-sdk/javafx-sdk-23.0.2/lib\" --add-modules javafx.controls,javafx.fxml",
-      "mainClass": "${file}"
+      "mainClass": "${file}",
+      "env": {
+        "GEMINI_API_KEY": "AIzaSyALIl5W9-16nOSuLPIbaw-LZdBmuBjT1wQ"
+      }
     },
     {
       "type": "java",
@@ -24,6 +30,9 @@
       "request": "launch",
       "vmArgs": "--module-path \"C:/Users/Owner/IdeaProjects/openjfx-23.0.2_windows-x64_bin-sdk/javafx-sdk-23.0.2/lib\" --add-modules javafx.controls,javafx.fxml",
       "mainClass": "com.amhara.App",
+      "env": {
+        "GEMINI_API_KEY": "AIzaSyALIl5W9-16nOSuLPIbaw-LZdBmuBjT1wQ"
+      },
       "projectName": "amhara-compiler"
     },
     {
@@ -32,6 +41,9 @@
       "request": "launch",
       "vmArgs": "--module-path \"C:/Users/Owner/IdeaProjects/openjfx-23.0.2_windows-x64_bin-sdk/javafx-sdk-23.0.2/lib\" --add-modules javafx.controls,javafx.fxml",
       "mainClass": "com.amhara.Interpreter",
+      "env": {
+        "GEMINI_API_KEY": "AIzaSyALIl5W9-16nOSuLPIbaw-LZdBmuBjT1wQ"
+      },
       "projectName": "amhara-compiler"
     }
   ]

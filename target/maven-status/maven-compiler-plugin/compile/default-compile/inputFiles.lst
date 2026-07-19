@@ -1,5 +1,7 @@
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\amharagui.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\App.java
-C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\Interpreter.java
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\grammar\AmharaSyntaxException.java
+C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\AmharaRuntimeException.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\AssignmentNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\DeclarationNode.java
 C:\dev\projects\java\amhara-compiler\src\main\java\com\amhara\node\DivideNode.java

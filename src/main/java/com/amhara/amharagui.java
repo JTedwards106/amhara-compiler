@@ -8,10 +8,6 @@ import com.amhara.node.RunEnv;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.SimpleAttributeSet;
-import javax.swing.text.StyleConstants;
-import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -20,8 +16,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
 import java.io.StringReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.List;
 import java.util.Random;
 import java.util.regex.Matcher;
@@ -56,8 +57,7 @@ public class amharagui extends JFrame {
 
     // The main GUI components
     private final JTextArea sourceArea = new JTextArea();
-    private final JTextPane tokensPane = new JTextPane();
-    private final JTextPane astPane = new JTextPane();
+    private final JTextArea llmPane = new JTextArea();
     private final JTextArea consoleArea = new JTextArea();
     private final JLabel statusLabel = new JLabel("I'm waiting... let's go");
 
@@ -273,13 +273,14 @@ public class amharagui extends JFrame {
         sourceScroll.setBorder(titledBorder("Amhara Source", ACCENT_TEAL));
         sourceScroll.getViewport().setBackground(BG_EDITOR);
 
-        for (JTextPane pane : List.of(tokensPane, astPane)) {
-            pane.setFont(monoFont(Font.PLAIN, 13));
-            pane.setBackground(BG_EDITOR);
-            pane.setForeground(TEXT_DIM);
-            pane.setEditable(false);
-            pane.setBorder(new EmptyBorder(8, 8, 8, 8));
-        }
+        llmPane.setFont(monoFont(Font.PLAIN, 13));
+        llmPane.setBackground(BG_EDITOR);
+        llmPane.setForeground(ACCENT_BLUE);
+        llmPane.setEditable(false);
+        llmPane.setLineWrap(true);
+        llmPane.setWrapStyleWord(true);
+        llmPane.setBorder(new EmptyBorder(8, 8, 8, 8));
+
         consoleArea.setFont(monoFont(Font.PLAIN, 13));
         consoleArea.setBackground(BG_EDITOR);
         consoleArea.setForeground(ACCENT_RED);
@@ -290,8 +291,7 @@ public class amharagui extends JFrame {
         outputTabs.setFont(uiFont(Font.BOLD, 13));
         outputTabs.setBackground(BG_PANEL);
         outputTabs.setForeground(TEXT_DIM);
-        outputTabs.addTab("Tokens", scrolled(tokensPane));
-        outputTabs.addTab("AST", scrolled(astPane));
+        outputTabs.addTab("LLM Output", scrolled(llmPane));
         outputTabs.addTab("Console / Errors", scrolled(consoleArea));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sourceScroll, outputTabs);
@@ -365,6 +365,24 @@ public class amharagui extends JFrame {
         String source = sourceArea.getText();
         consoleArea.setForeground(ACCENT_GREEN);
 
+        llmPane.setText("Asking Gemini what this program should print...");
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                return queryLlmExpectedOutput(source);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    llmPane.setText(get());
+                } catch (Exception ex) {
+                    llmPane.setText("LLM comparison failed: " + ex.getMessage()
+                            + "\n\n(Check that the GEMINI_API_KEY environment variable is set.)");
+                }
+            }
+        }.execute();
+
         PrintStream originalOut = System.out;
         PrintStream originalErr = System.err;
         ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
@@ -421,12 +439,123 @@ public class amharagui extends JFrame {
         }
     }
 
-    private void renderTokens() {
-        tokensPane.setText("Execution uses the current parser and runtime.");
+    /**
+     * Calls the Gemini API and asks it to predict what the given Amhara source
+     * program should print, so it can be eyeballed against the interpreter's
+     * actual output in the "LLM Output" tab.
+     *
+     * Requires the GEMINI_API_KEY environment variable to be set.
+     */
+    private String queryLlmExpectedOutput(String source) throws Exception {
+        String apiKey = System.getenv("GEMINI_API_KEY");
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("GEMINI_API_KEY environment variable is not set.");
+        }
+
+        String promptSpec = """
+                You are simulating an interpreter for a small imperative language called Amhara.
+                Rules:
+                  - "let X = expr" declares/binds X in the current lexical scope.
+                  - "X = expr" assigns to the nearest enclosing X.
+                  - "display expr expr ..." prints each expression's value concatenated together, followed by a newline.
+                  - "function name(params) ... end" declares a function; calls use name(args).
+                  - Scope is lexical/static: a "let" inside a function is local to that call and does not affect same-named variables outside it.
+                  - "try ... catch ... end" catches runtime errors (e.g. division by zero) and runs the catch block instead.
+                  - Arithmetic: standard +,-,*,/ with * and / binding tighter, left-to-right otherwise.
+
+                Given the Amhara source code below, respond with ONLY the exact text you predict this program would print to the console when run, one line per display, and nothing else (no commentary, no markdown fences, no explanation).
+
+                Source code:
+                %s
+                """
+                .formatted(source);
+
+        String body = "{"
+                + "\"contents\":[{\"parts\":[{\"text\":\"" + jsonEscape(promptSpec) + "\"}]}]"
+                + "}";
+
+        // NOTE: check aistudio.google.com for the current model name you have access
+        // to (e.g. gemini-3.5-flash, gemini-3.5-pro) - swap it in below if this 404s.
+        String model = "gemini-3.5-flash";
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
+                        + model + ":generateContent?key=" + apiKey))
+                .timeout(Duration.ofSeconds(30))
+                .header("content-type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
+
+        HttpResponse<String> response = client.send(request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException(
+                    "Gemini API returned HTTP " + response.statusCode() + ": " + response.body());
+        }
+
+        String text = extractFirstTextField(response.body());
+        if (text == null) {
+            throw new IllegalStateException("Could not find a text field in the API response:\n" + response.body());
+        }
+        return text;
     }
 
-    private void renderAst(String message) {
-        astPane.setText(message);
+    /**
+     * Minimal hand-rolled extraction of the first "text":"..." field from a JSON
+     * response body, with JSON escape-sequence decoding. Avoids adding a full
+     * JSON library dependency just for this one lookup.
+     */
+    private static final Pattern TEXT_FIELD_PATTERN = Pattern.compile("\"text\"\\s*:\\s*\"");
+
+    private static String extractFirstTextField(String json) {
+        Matcher m = TEXT_FIELD_PATTERN.matcher(json);
+        if (!m.find())
+            return null;
+        int start = m.end();
+        StringBuilder sb = new StringBuilder();
+        boolean escape = false;
+        for (int i = start; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (escape) {
+                switch (c) {
+                    case 'n' -> sb.append('\n');
+                    case 't' -> sb.append('\t');
+                    case 'r' -> sb.append('\r');
+                    case '"' -> sb.append('"');
+                    case '\\' -> sb.append('\\');
+                    case '/' -> sb.append('/');
+                    default -> sb.append(c);
+                }
+                escape = false;
+            } else if (c == '\\') {
+                escape = true;
+            } else if (c == '"') {
+                break;
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String jsonEscape(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private void reportError(String kind, String message) {
@@ -436,8 +565,7 @@ public class amharagui extends JFrame {
     }
 
     private void clearOutputTabs() {
-        tokensPane.setText("");
-        astPane.setText("");
+        llmPane.setText("");
         consoleArea.setText("");
         statusLabel.setForeground(TEXT_DIM);
         statusLabel.setText("I'm waiting... let's go");
