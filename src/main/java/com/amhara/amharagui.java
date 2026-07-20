@@ -1,13 +1,19 @@
 package com.amhara;
 
+import com.amhara.grammar.TokenLister;
 import com.amhara.grammar.Yylex;
 import com.amhara.grammar.parser;
+import com.amhara.node.AstPrinter;
 import com.amhara.node.ProgramNode;
 import com.amhara.node.RunEnv;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -57,6 +63,8 @@ public class amharagui extends JFrame {
 
     // The main GUI components
     private final JTextArea sourceArea = new JTextArea();
+    private final JTextPane tokensPane = new JTextPane();
+    private final JTextPane astPane = new JTextPane();
     private final JTextArea llmPane = new JTextArea();
     private final JTextArea consoleArea = new JTextArea();
     private final JLabel statusLabel = new JLabel("I'm waiting... let's go");
@@ -273,6 +281,14 @@ public class amharagui extends JFrame {
         sourceScroll.setBorder(titledBorder("Amhara Source", ACCENT_TEAL));
         sourceScroll.getViewport().setBackground(BG_EDITOR);
 
+        for (JTextPane pane : List.of(tokensPane, astPane)) {
+            pane.setFont(monoFont(Font.PLAIN, 13));
+            pane.setBackground(BG_EDITOR);
+            pane.setForeground(TEXT_DIM);
+            pane.setEditable(false);
+            pane.setBorder(new EmptyBorder(8, 8, 8, 8));
+        }
+
         llmPane.setFont(monoFont(Font.PLAIN, 13));
         llmPane.setBackground(BG_EDITOR);
         llmPane.setForeground(ACCENT_BLUE);
@@ -291,6 +307,8 @@ public class amharagui extends JFrame {
         outputTabs.setFont(uiFont(Font.BOLD, 13));
         outputTabs.setBackground(BG_PANEL);
         outputTabs.setForeground(TEXT_DIM);
+        outputTabs.addTab("Tokens", scrolled(tokensPane));
+        outputTabs.addTab("AST", scrolled(astPane));
         outputTabs.addTab("LLM Output", scrolled(llmPane));
         outputTabs.addTab("Console / Errors", scrolled(consoleArea));
 
@@ -383,6 +401,12 @@ public class amharagui extends JFrame {
             }
         }.execute();
 
+        try {
+            renderTokens(TokenLister.listTokens(source));
+        } catch (Exception tokenEx) {
+            appendStyled(tokensPane, "Could not tokenize source: " + tokenEx.getMessage(), ACCENT_RED, false);
+        }
+
         PrintStream originalOut = System.out;
         PrintStream originalErr = System.err;
         ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
@@ -403,6 +427,8 @@ public class amharagui extends JFrame {
                 throw new IllegalStateException("Parsing did not produce a runnable program.");
             }
 
+            renderAst(AstPrinter.print(root));
+
             root.eval(new RunEnv());
 
             String stdoutText = stdoutBuffer.toString(StandardCharsets.UTF_8).trim();
@@ -421,6 +447,11 @@ public class amharagui extends JFrame {
                 statusLabel.setForeground(ACCENT_GREEN);
                 statusLabel.setText("Program executed successfully.");
             }
+        } catch (com.amhara.node.AmharaRuntimeException runEx) {
+            consoleArea.append("> " + runEx.getMessage() + System.lineSeparator());
+            consoleArea.setForeground(ACCENT_RED);
+            statusLabel.setForeground(ACCENT_RED);
+            statusLabel.setText("Runtime error. Check the console.");
         } catch (Exception ex) {
             consoleArea.append("Error: " + ex.getMessage() + System.lineSeparator());
             if (ex.getCause() != null) {
@@ -438,6 +469,10 @@ public class amharagui extends JFrame {
             System.setErr(originalErr);
         }
     }
+
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .build();
 
     /**
      * Calls the Gemini API and asks it to predict what the given Amhara source
@@ -471,16 +506,16 @@ public class amharagui extends JFrame {
                 .formatted(source);
 
         String body = "{"
-                + "\"contents\":[{\"parts\":[{\"text\":\"" + jsonEscape(promptSpec) + "\"}]}]"
+                + "\"contents\":[{\"parts\":[{\"text\":\"" + jsonEscape(promptSpec) + "\"}]}],"
+                + "\"generationConfig\":{"
+                + "\"thinkingConfig\":{\"thinkingBudget\":0},"
+                + "\"maxOutputTokens\":256"
+                + "}"
                 + "}";
 
         // NOTE: check aistudio.google.com for the current model name you have access
         // to (e.g. gemini-3.5-flash, gemini-3.5-pro) - swap it in below if this 404s.
         String model = "gemini-3.5-flash";
-
-        HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .build();
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
@@ -490,7 +525,7 @@ public class amharagui extends JFrame {
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
 
-        HttpResponse<String> response = client.send(request,
+        HttpResponse<String> response = HTTP_CLIENT.send(request,
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
         if (response.statusCode() != 200) {
@@ -558,6 +593,106 @@ public class amharagui extends JFrame {
         return sb.toString();
     }
 
+    private static String pad(String s, int width) {
+        if (s.length() >= width) {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder(s);
+        while (sb.length() < width) {
+            sb.append(' ');
+        }
+        return sb.toString();
+    }
+
+    private void renderTokens(List<TokenLister.TokenInfo> tokens) {
+        for (TokenLister.TokenInfo t : tokens) {
+            appendStyled(tokensPane, pad(t.name, 15), colorForToken(t.name), true);
+            appendStyled(tokensPane, " '" + t.lexeme + "'", TEXT_DIM, false);
+            appendStyled(tokensPane, "   (line " + t.line + ")\n", TEXT_DIM, false);
+        }
+    }
+
+    private void renderAst(String astText) {
+        for (String line : astText.split("\n", -1)) {
+            if (line.isEmpty()) {
+                continue;
+            }
+            Matcher m = TREE_PREFIX.matcher(line);
+            String prefix = "";
+            if (m.find()) {
+                prefix = m.group();
+            }
+            String label = line.substring(prefix.length());
+            appendStyled(astPane, prefix, TEXT_DIM, false);
+            appendStyled(astPane, label + "\n", colorForAstLabel(label), label.startsWith("Program"));
+        }
+    }
+
+    private Color colorForToken(String tokenName) {
+        return switch (tokenName) {
+            case "LET", "FUNCTION", "END", "RETURN", "DISPLAY", "TRY", "CATCH" -> ACCENT_PURPLE;
+            case "IDENTIFIER" -> ACCENT_BLUE;
+            case "NUMBER" -> ACCENT_YELLOW;
+            case "STRING_LITERAL" -> ACCENT_GREEN;
+            case "ASSIGN", "PLUS", "MINUS", "MULT", "DIV", "LPAREN", "RPAREN", "COMMA" -> ACCENT_PINK;
+            case "EOF" -> TEXT_DIM;
+            default -> TEXT_DIM;
+        };
+    }
+
+    private Color colorForAstLabel(String label) {
+        if (label.startsWith("Program"))
+            return ACCENT_PURPLE;
+        if (label.startsWith("Declaration") || label.startsWith("Assignment"))
+            return ACCENT_BLUE;
+        if (label.startsWith("OutputStmt"))
+            return ACCENT_GREEN;
+        if (label.startsWith("TryCatch"))
+            return ACCENT_RED;
+        if (label.startsWith("FunctionDecl") || label.startsWith("FunctionCall"))
+            return ACCENT_PINK;
+        if (label.startsWith("ReturnStmt"))
+            return ACCENT_PINK;
+        if (label.startsWith("Plus") || label.startsWith("Minus") || label.startsWith("Times")
+                || label.startsWith("Divide") || label.startsWith("Negate") || label.startsWith("Number")) {
+            return ACCENT_YELLOW;
+        }
+        if (label.startsWith("String"))
+            return ACCENT_GREEN;
+        if (label.startsWith("Identifier"))
+            return ACCENT_BLUE;
+        return TEXT_DIM;
+    }
+
+    private void appendStyled(JTextPane pane, String text, Color color, boolean bold) {
+        StyledDocument doc = pane.getStyledDocument();
+        SimpleAttributeSet set = new SimpleAttributeSet();
+        StyleConstants.setForeground(set, color);
+        StyleConstants.setBold(set, bold);
+        try {
+            doc.insertString(doc.getLength(), text, set);
+        } catch (BadLocationException ignored) {
+            // never happens when inserting at doc.getLength()
+        }
+    }
+
+    /**
+     * Prints the offending source line (1-based) followed by a descriptive
+     * error message, e.g.:
+     * > let D = C/0
+     * > Error: Unexpected token
+     */
+    private void appendSourceLineError(String source, int line, String message) {
+        String[] lines = source.split("\n", -1);
+        int idx = line - 1;
+        String lineText = (idx >= 0 && idx < lines.length) ? lines[idx].strip() : "";
+        if (!lineText.isEmpty()) {
+            consoleArea.append("> " + lineText + System.lineSeparator());
+        }
+        consoleArea.append("> Error: " + message + System.lineSeparator());
+        consoleArea.setForeground(ACCENT_RED);
+    }
+
     private void reportError(String kind, String message) {
         consoleArea.setText(kind + ":\n" + message);
         statusLabel.setForeground(ACCENT_RED);
@@ -565,6 +700,8 @@ public class amharagui extends JFrame {
     }
 
     private void clearOutputTabs() {
+        tokensPane.setText("");
+        astPane.setText("");
         llmPane.setText("");
         consoleArea.setText("");
         statusLabel.setForeground(TEXT_DIM);
